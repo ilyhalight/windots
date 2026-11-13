@@ -1,7 +1,7 @@
 ---
 description: Main implementation worker for normal features, refactors, tests and bug fixes.
 mode: subagent
-model: anthropic/claude-sonnet-5-5#high
+model: claude-agent/claude-sonnet-5-5#high
 steps: 25
 
 permissions:

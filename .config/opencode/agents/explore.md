@@ -1,7 +1,7 @@
 ---
 description: Read-only repository exploration agent for finding files, symbols, usages, dependencies and understanding existing code.
 mode: subagent
-model: google-agy/gemini-3.8-flash#high
+model: opencode/glm-5.3-flash-free#high
 steps: 18
 
 permissions:

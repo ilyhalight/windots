@@ -1,7 +1,7 @@
 ---
 description: Strong independent reviewer for completed code, architecture proposals, technical decisions and complex implementation plans.
 mode: subagent
-model: google-agy/gemini-3.8-flash#high
+model: opencode/glm-5.3-flash-free#high
 steps: 25
 
 permissions:

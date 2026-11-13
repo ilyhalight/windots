@@ -1,7 +1,7 @@
 ---
 description: Main engineering orchestrator. Delegate routine work to cheaper specialized agents and handle architecture, difficult reasoning and ambiguous debugging.
 mode: primary
-model: anthropic/claude-opus-5-5#high
+model: claude-agent/claude-opus-5-5#high
 
 permissions:
   - action: subagent

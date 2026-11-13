@@ -4,47 +4,45 @@ type ModelRef = `${string}/${string}`;
 
 const CHAINS: Record<string, readonly ModelRef[]> = {
   orchestrator: [
-    "anthropic/claude-opus-5-5",
-    "google-agy/gemini-3.8-flash",
+    "claude-agent/claude-opus-5-5",
+    "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "opencode/deepseek-v4.1-flash-free",
     "openrouter/deepseek/deepseek-v4.1-flash",
   ],
 
   quick: [
     "inception/mercury-3",
+    "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "opencode/deepseek-v4.1-flash-free",
-    "google-agy/gemini-3.8-flash",
     "openrouter/deepseek/deepseek-v4.1-flash",
   ],
 
   explore: [
-    "google-agy/gemini-3.8-flash",
     "opencode/glm-5.3-flash-free",
+    "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "openrouter/z-ai/glm-5.3-flash",
     "openrouter/deepseek/deepseek-v4.1-flash",
   ],
 
   implement: [
-    "anthropic/claude-sonnet-5-5",
+    "claude-agent/claude-sonnet-5-5",
+    "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "opencode/deepseek-v4.1-flash-free",
     // big TTFT but free
     "xkiro/qwen/qwen3.8-omni-flash:free",
     "openrouter/deepseek/deepseek-v4.1-flash",
-    "google-agy/gemini-3.8-flash",
   ],
 
   "implement-hard": [
-    "anthropic/claude-sonnet-5-5",
+    "claude-agent/claude-sonnet-5-5",
+    "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "opencode/deepseek-v4.1-flash-free",
     "openrouter/deepseek/deepseek-v4.1-flash",
-    "google-agy/gemini-3.8-flash",
   ],
 
   review: [
-    // remove after sub end
-    // "openai/gpt-6.1-sol",
-    "google-agy/gemini-3.8-flash",
     "opencode/glm-5.3-flash-free",
+    "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "opencode/deepseek-v4.1-flash-free",
     "openrouter/z-ai/glm-5.3-flash",
     "openrouter/deepseek/deepseek-v4.1-flash",

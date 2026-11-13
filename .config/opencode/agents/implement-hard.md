@@ -1,7 +1,7 @@
 ---
 description: Strong coding agent for difficult implementations, large refactors, complex debugging and multi-component changes.
 mode: subagent
-model: anthropic/claude-sonnet-5-5#high
+model: claude-agent/claude-sonnet-5-5#high
 steps: 40
 
 permissions:
