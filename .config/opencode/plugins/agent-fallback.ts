@@ -4,28 +4,26 @@ type ModelRef = `${string}/${string}`;
 
 const CHAINS: Record<string, readonly ModelRef[]> = {
   orchestrator: [
-    "claude-agent/claude-opus-5-5",
+    "opencode/longcat-2.5-free",
     "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "opencode/deepseek-v4.1-flash-free",
     "openrouter/deepseek/deepseek-v4.1-flash",
   ],
 
   quick: [
-    "inception/mercury-3",
     "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "opencode/deepseek-v4.1-flash-free",
     "openrouter/deepseek/deepseek-v4.1-flash",
   ],
 
   explore: [
-    "opencode/glm-5.3-flash-free",
+    "agy/gemini-3.8-flash",
     "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "openrouter/z-ai/glm-5.3-flash",
     "openrouter/deepseek/deepseek-v4.1-flash",
   ],
 
   implement: [
-    "claude-agent/claude-sonnet-5-5",
     "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "opencode/deepseek-v4.1-flash-free",
     // big TTFT but free
@@ -34,13 +32,14 @@ const CHAINS: Record<string, readonly ModelRef[]> = {
   ],
 
   "implement-hard": [
-    "claude-agent/claude-sonnet-5-5",
+    "openrouter/baidu/ernie-5.5-flash-preview:free",
     "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "opencode/deepseek-v4.1-flash-free",
     "openrouter/deepseek/deepseek-v4.1-flash",
   ],
 
   review: [
+    "opencode/longcat-2.5-free",
     "opencode/glm-5.3-flash-free",
     "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "opencode/deepseek-v4.1-flash-free",
@@ -51,12 +50,39 @@ const CHAINS: Record<string, readonly ModelRef[]> = {
 
 const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504, 529]);
 
-const RETRYABLE_TEXT =
-  /rate.?limit|usage.?limit|usage.?exceeded|quota|too many requests|high concurrency|overload|service unavailable|temporarily unavailable|capacity|timeout|timed out|try again later/i;
+/** Claude subscription limit: "You've hit your 5-hour limit." */
+const FIVE_HOUR_LIMIT = /(?:5|five)[\s-]?hour[\s-]?limit/i;
 
-interface SessionState {
-  agent?: string;
-  model?: ModelRef;
+const RETRYABLE_TEXT = new RegExp(
+  [
+    "rate.?limit",
+    "usage.?limit",
+    "usage.?exceeded",
+    "quota",
+    "too many requests",
+    "high concurrency",
+    "overload",
+    "service unavailable",
+    "temporarily unavailable",
+    "capacity",
+    "timeout",
+    "timed out",
+    "try again later",
+    FIVE_HOUR_LIMIT.source,
+  ].join("|"),
+  "i",
+);
+
+/** How long to wait for the session to leave the failed run before giving up. */
+const IDLE_TIMEOUT = 60_000;
+
+/** Errors that are not tied to a session turn (e.g. title generation) must not replay the prompt. */
+const SETTLE_DELAY = 150;
+
+interface StructuredError {
+  type?: string;
+  message?: string;
+  status?: number;
 }
 
 function modelRef(providerID: string, modelID: string): ModelRef {
@@ -68,53 +94,34 @@ function parseModel(model: ModelRef) {
 
   return {
     providerID: model.slice(0, slash),
-    modelID: model.slice(slash + 1),
+    id: model.slice(slash + 1),
   };
 }
 
-function stringifyError(error: unknown): string {
-  if (typeof error === "string") return error;
+function isRetryable(error: StructuredError | undefined): boolean {
+  if (!error) return false;
 
-  try {
-    return JSON.stringify(error);
-  } catch {
-    return String(error);
-  }
-}
-
-function findStatus(error: unknown): number | undefined {
-  if (!error || typeof error !== "object") return;
-
-  const value = error as Record<string, any>;
-
-  const status = value.status ?? value.statusCode ?? value.data?.status ?? value.data?.statusCode;
-
-  if (typeof status === "number") return status;
-
-  if (value.cause) {
-    return findStatus(value.cause);
-  }
-}
-
-function isRetryable(error: unknown): boolean {
-  const status = findStatus(error);
-
-  if (status !== undefined && RETRYABLE_STATUS.has(status)) {
+  if (typeof error.status === "number" && RETRYABLE_STATUS.has(error.status)) {
     return true;
   }
 
-  return RETRYABLE_TEXT.test(stringifyError(error));
+  return RETRYABLE_TEXT.test(`${error.type ?? ""} ${error.message ?? ""}`);
 }
 
-function getCooldown(error: unknown): number {
-  const text = stringifyError(error);
+function getCooldown(error: StructuredError | undefined): number {
+  const text = `${error?.type ?? ""} ${error?.message ?? ""}`;
+
+  // The rolling 5-hour window can take the full window to reset.
+  if (FIVE_HOUR_LIMIT.test(text)) {
+    return 5 * 60 * 60_000;
+  }
 
   // Usage/quota limits usually take much longer to recover.
   if (/usage.?limit|usage.?exceeded|quota/i.test(text)) {
     return 30 * 60_000;
   }
 
-  if (findStatus(error) === 429 || /rate.?limit/i.test(text)) {
+  if (error?.status === 429 || /rate.?limit/i.test(text)) {
     return 5 * 60_000;
   }
 
@@ -122,34 +129,16 @@ function getCooldown(error: unknown): number {
   return 30_000;
 }
 
-function prepareParts(parts: any[]) {
-  return parts
-    .filter((part) => ["text", "file", "agent", "subtask"].includes(part.type))
-    .map((part) => {
-      const copy = structuredClone(part);
-
-      delete copy.id;
-      delete copy.sessionID;
-      delete copy.messageID;
-
-      return copy;
-    });
-}
-
 export default Plugin.define({
   id: "agent-fallback",
   async setup(ctx) {
-    const directory = ctx.location.directory;
-
-    const sessions = new Map<string, SessionState>();
-
     // model -> timestamp when it can be tried again.
     const cooldown = new Map<ModelRef, number>();
 
-    // Prevents two error events from triggering a fallback for the same session.
+    // Prevents two failures from triggering a fallback for the same session.
     const handling = new Set<string>();
 
-    // OpenCode may emit session.status + message.updated + session.error for the same failure.
+    // OpenCode may report the same failure more than once (retry hook + events).
     const recentlyHandled = new Map<string, number>();
 
     const log = async (
@@ -192,204 +181,141 @@ export default Plugin.define({
       }
     };
 
-    const resolveSession = async (sessionID: string) => {
-      const existing = sessions.get(sessionID) ?? {};
+    const settle = async (sessionID: string) => {
+      await Promise.race([
+        ctx.session.wait({ sessionID }),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("session did not become idle")), IDLE_TIMEOUT),
+        ),
+      ]);
 
-      const messages = await ctx.session.context({ sessionID });
-
-      const lastUser = [...messages].reverse().find((message: any) => message.type === "user");
-
-      const lastAssistant = [...messages]
-        .reverse()
-        .find((message: any) => message.type === "assistant");
-
-      // The assistant message carries the agent and model actually used.
-      if (lastAssistant) {
-        existing.agent ??= (lastAssistant as any).agent;
-        const model = (lastAssistant as any).model;
-        if (model) {
-          existing.model = modelRef(model.providerID, model.id);
-        }
-      }
-
-      sessions.set(sessionID, existing);
-
-      return {
-        state: existing,
-        messages,
-        lastUser,
-      };
+      // Give the session time to transition from busy/retry to idle.
+      await new Promise((resolve) => setTimeout(resolve, SETTLE_DELAY));
     };
 
-    const fallback = async (sessionID: string, error: unknown) => {
+    const fallback = async (input: {
+      sessionID: string;
+      agent: string;
+      from: ModelRef;
+      to: ModelRef;
+      error: StructuredError | undefined;
+    }) => {
+      const { sessionID, agent, from, to, error } = input;
+
       if (handling.has(sessionID)) return;
-      if (!isRetryable(error)) return;
+
+      const dedupeKey = `${sessionID}:${from}`;
+      const previous = recentlyHandled.get(dedupeKey);
+
+      if (previous && Date.now() - previous < 5000) return;
 
       handling.add(sessionID);
+      recentlyHandled.set(dedupeKey, Date.now());
+
+      // Cool down before anything awaits, so a concurrent failure skips this model too.
+      cooldown.set(from, Date.now() + getCooldown(error));
 
       try {
-        const { state, lastUser } = await resolveSession(sessionID);
+        await settle(sessionID);
 
-        if (!state.agent || !state.model || !lastUser) {
-          await log("warn", "Cannot resolve session fallback state", {
-            sessionID,
-          });
+        const messages = await ctx.session.context({ sessionID });
+
+        const lastUser = [...messages].reverse().find((message: any) => message.type === "user");
+        const userText = (lastUser as any)?.text as string | undefined;
+
+        if (!userText) {
+          await log("warn", "Cannot replay fallback: user message has no text", { sessionID });
 
           return;
         }
 
-        const dedupeKey = `${sessionID}:${state.model}`;
-
-        const previous = recentlyHandled.get(dedupeKey);
-
-        if (previous && Date.now() - previous < 5000) {
-          return;
-        }
-
-        recentlyHandled.set(dedupeKey, Date.now());
-
-        const chain = CHAINS[state.agent];
-
-        if (!chain) {
-          return;
-        }
-
-        const failedModel = state.model;
-
-        cooldown.set(failedModel, Date.now() + getCooldown(error));
-
-        const next = findNextModel(state.agent, failedModel);
-
-        if (!next) {
-          await log("error", "Fallback chain exhausted", {
-            sessionID,
-            agent: state.agent,
-            model: failedModel,
-          });
-
-          console.error(`[agent-fallback] ${state.agent}: no available fallback models`);
-
-          return;
+        if (((lastUser as any).files ?? []).length > 0) {
+          await log("warn", "Fallback replay drops file attachments", { sessionID });
         }
 
         await log("warn", "Switching fallback model", {
           sessionID,
-          agent: state.agent,
-          from: failedModel,
-          to: next,
+          agent,
+          from,
+          to,
         });
 
-        /*
-         * Stop OpenCode's built-in retry first, otherwise the original
-         * model and the fallback could start simultaneously.
-         */
-        await ctx.session.interrupt({ sessionID, continue: false }).catch(() => {});
+        await ctx.session.switchModel({ sessionID, model: parseModel(to) });
 
-        // Give the session time to transition from busy/retry to idle.
-        await new Promise((resolve) => setTimeout(resolve, 150));
+        console.warn(`[agent-fallback] ${agent}: ${from} → ${to}`);
 
         /*
-         * Note: the V2 plugin context does not expose the revert API,
-         * so the failed assistant turn stays in history. The fallback
-         * prompt below continues the session from the next model,
-         * which preserves behavior closely enough: the retryable error
-         * turn is still visible, but the user request is re-executed.
+         * The failed assistant turn stays in history: the V2 plugin context has
+         * no revert API, so the original user turn is replayed on the new model.
          */
-
-        const userText = (lastUser as any).text as string;
-
-        if (!userText) {
-          throw new Error("Cannot replay fallback: user message has no text");
-        }
-
-        state.model = next;
-
-        console.warn(`[agent-fallback] ${state.agent}: ${failedModel} → ${next}`);
-
-        // Replay the original user turn on the next model.
-        await ctx.session.switchModel({
-          sessionID,
-          model: {
-            providerID: parseModel(next).providerID,
-            id: parseModel(next).modelID,
-          },
-        });
-
         await ctx.session.prompt({
           sessionID,
           text: userText,
         });
-      } catch (error) {
+      } catch (failure) {
         await log("error", "Fallback failed", {
           sessionID,
-          error: stringifyError(error),
+          error: failure instanceof Error ? failure.message : String(failure),
         });
 
-        console.error(`[agent-fallback] Fallback failed: ${stringifyError(error)}`);
+        console.error(
+          `[agent-fallback] Fallback failed: ${failure instanceof Error ? failure.message : String(failure)}`,
+        );
       } finally {
         handling.delete(sessionID);
       }
     };
 
-    const controller = new AbortController();
+    /*
+     * The retry hook is the only place where V2 reports a classified provider
+     * failure together with the agent and model that produced it. Vetoing the
+     * retry keeps OpenCode from hammering the exhausted model while the fallback
+     * replays the turn on the next one.
+     */
+    const registration = await ctx.session.hook("retry", (event) => {
+      const error = event.error as StructuredError | undefined;
 
-    void (async () => {
-      for await (const event of ctx.event.subscribe({
-        signal: controller.signal,
-      })) {
-        if (event.type === "message.updated") {
-          const info = (event as any).properties?.info;
-          if (!info) continue;
+      if (!isRetryable(error)) return;
 
-          const sessionID = info.sessionID;
-          const state = sessions.get(sessionID) ?? {};
+      const from = modelRef(event.model.providerID, event.model.id);
 
-          if (info.role === "user") {
-            // User messages don't carry agent/model in V2; track via assistant.
-            sessions.set(sessionID, state);
-            continue;
-          }
+      if (!CHAINS[event.agent]) {
+        void log("debug", "No fallback chain for agent", {
+          sessionID: event.sessionID,
+          agent: event.agent,
+          model: from,
+        });
 
-          if (info.role === "assistant") {
-            state.agent = info.agent ?? state.agent;
-            state.model = modelRef(info.providerID, info.modelID ?? info.model?.id);
-            sessions.set(sessionID, state);
-
-            if (info.error && isRetryable(info.error)) {
-              await fallback(sessionID, info.error);
-            }
-          }
-
-          continue;
-        }
-
-        if (event.type === "session.status") {
-          const { sessionID, status } = (event as any).properties ?? {};
-
-          if (status?.type === "retry" && isRetryable(status.message)) {
-            await fallback(sessionID, status.message);
-          }
-
-          continue;
-        }
-
-        if (event.type === "session.error") {
-          const { sessionID, error } = (event as any).properties ?? {};
-
-          if (sessionID && isRetryable(error)) {
-            await fallback(sessionID, error);
-          }
-
-          continue;
-        }
-
-        if (event.type === "session.deleted") {
-          const id = (event as any).properties?.info?.id;
-          if (id) sessions.delete(id);
-        }
+        return;
       }
-    })();
 
-    return () => controller.abort();
+      const to = findNextModel(event.agent, from);
+
+      // Chain exhausted: keep OpenCode's own retry policy.
+      if (!to) {
+        void log("error", "Fallback chain exhausted", {
+          sessionID: event.sessionID,
+          agent: event.agent,
+          model: from,
+        });
+
+        return;
+      }
+
+      event.decision = { retry: false };
+
+      // Deferred: the hook must return before the session can go idle.
+      void fallback({
+        sessionID: event.sessionID,
+        agent: event.agent,
+        from,
+        to,
+        error,
+      });
+    });
+
+    return async () => {
+      await registration.dispose();
+    };
   },
 });

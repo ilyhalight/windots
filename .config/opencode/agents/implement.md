@@ -1,7 +1,7 @@
 ---
 description: Main implementation worker for normal features, refactors, tests and bug fixes.
 mode: subagent
-model: claude-agent/claude-sonnet-5-5#high
+model: river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017#high
 steps: 25
 
 permissions:

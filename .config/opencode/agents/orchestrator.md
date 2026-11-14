@@ -1,7 +1,7 @@
 ---
 description: Main engineering orchestrator. Delegate routine work to cheaper specialized agents and handle architecture, difficult reasoning and ambiguous debugging.
 mode: primary
-model: claude-agent/claude-opus-5-5#high
+model: opencode/longcat-2.5-free#high
 
 permissions:
   - action: subagent
