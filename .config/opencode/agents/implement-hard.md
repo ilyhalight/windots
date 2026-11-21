@@ -1,7 +1,7 @@
 ---
 description: Strong coding agent for difficult implementations, large refactors, complex debugging and multi-component changes.
 mode: subagent
-model: openrouter/baidu/ernie-5.5-flash-preview:free#high
+model: vibe/mistral-large-4-0#high
 steps: 40
 
 permissions:

@@ -4,20 +4,25 @@ type ModelRef = `${string}/${string}`;
 
 const CHAINS: Record<string, readonly ModelRef[]> = {
   orchestrator: [
+    "openai/gpt-6.2-sol",
     "opencode/longcat-2.5-free",
+    "vibe/zai-glm-5-3",
     "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "mistral/deepseek-v4-1-flash-1017",
     "opencode/deepseek-v4.1-flash-free",
     "openrouter/deepseek/deepseek-v4.1-flash",
   ],
 
   quick: [
     "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "mistral/deepseek-v4-1-flash-1017",
     "opencode/deepseek-v4.1-flash-free",
     "openrouter/deepseek/deepseek-v4.1-flash",
   ],
 
   explore: [
     "agy/gemini-3.8-flash",
+    "vibe/zai-glm-5-3-flash",
     "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "openrouter/z-ai/glm-5.3-flash",
     "openrouter/deepseek/deepseek-v4.1-flash",
@@ -25,13 +30,14 @@ const CHAINS: Record<string, readonly ModelRef[]> = {
 
   implement: [
     "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "mistral/deepseek-v4-1-flash-1017",
     "opencode/deepseek-v4.1-flash-free",
-    // big TTFT but free
-    "xkiro/qwen/qwen3.8-omni-flash:free",
     "openrouter/deepseek/deepseek-v4.1-flash",
   ],
 
   "implement-hard": [
+    "vibe/mistral-large-4-0",
+    "openai/gpt-6.2-sol",
     "openrouter/baidu/ernie-5.5-flash-preview:free",
     "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "opencode/deepseek-v4.1-flash-free",
@@ -39,7 +45,7 @@ const CHAINS: Record<string, readonly ModelRef[]> = {
   ],
 
   review: [
-    "opencode/longcat-2.5-free",
+    "vibe/zai-glm-5-3",
     "opencode/glm-5.3-flash-free",
     "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "opencode/deepseek-v4.1-flash-free",

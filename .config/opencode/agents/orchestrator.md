@@ -1,7 +1,7 @@
 ---
 description: Main engineering orchestrator. Delegate routine work to cheaper specialized agents and handle architecture, difficult reasoning and ambiguous debugging.
 mode: primary
-model: opencode/longcat-2.5-free#high
+model: openai/gpt-6.2-sol#xhigh
 
 permissions:
   - action: subagent

@@ -1,7 +1,7 @@
 ---
 description: Strong independent reviewer for completed code, architecture proposals, technical decisions and complex implementation plans.
 mode: subagent
-model: opencode/longcat-2.5-free#high
+model: vibe/zai-glm-5-3#high
 steps: 25
 
 permissions:

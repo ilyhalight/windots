@@ -6,7 +6,8 @@
   },
   "plugins": [
     "opencode-wakatime",
-    "opencode-with-agy"
+    "opencode-with-agy",
+    "opencode-with-vibe"
   ],
   "permissions": [
     {
