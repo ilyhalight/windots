@@ -1,7 +1,7 @@
 ---
 description: Fast inexpensive worker for trivial localized tasks, obvious fixes, small transformations and simple questions.
 mode: subagent
-model: river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017#medium
+model: river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017#low
 steps: 8
 
 permissions:

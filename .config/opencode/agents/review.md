@@ -1,7 +1,7 @@
 ---
 description: Strong independent reviewer for completed code, architecture proposals, technical decisions and complex implementation plans.
 mode: subagent
-model: vibe/zai-glm-5-3#high
+model: openai/gpt-6.2-sol#high
 steps: 25
 
 permissions:

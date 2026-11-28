@@ -1,7 +1,7 @@
 ---
 description: Strong coding agent for difficult implementations, large refactors, complex debugging and multi-component changes.
 mode: subagent
-model: vibe/mistral-large-4-0#high
+model: openai/gpt-6.2-sol#high
 steps: 40
 
 permissions:

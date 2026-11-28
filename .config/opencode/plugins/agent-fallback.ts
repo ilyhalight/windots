@@ -36,7 +36,7 @@ const CHAINS: Record<string, readonly ModelRef[]> = {
   ],
 
   "implement-hard": [
-    "vibe/mistral-large-4-0",
+    // "vibe/mistral-large-4-0",
     "openai/gpt-6.2-sol",
     "openrouter/baidu/ernie-5.5-flash-preview:free",
     "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
@@ -45,7 +45,7 @@ const CHAINS: Record<string, readonly ModelRef[]> = {
   ],
 
   review: [
-    "vibe/zai-glm-5-3",
+    "openai/gpt-6.2-sol",
     "opencode/glm-5.3-flash-free",
     "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "opencode/deepseek-v4.1-flash-free",
