@@ -1,7 +1,7 @@
 ---
 description: Read-only repository exploration agent for finding files, symbols, usages, dependencies and understanding existing code.
 mode: subagent
-model: agy/gemini-3.8-flash#high
+model: vibe/zai-glm-5-3-flash#high
 steps: 18
 
 permissions:
