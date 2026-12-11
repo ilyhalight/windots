@@ -21,7 +21,6 @@ const CHAINS: Record<string, readonly ModelRef[]> = {
   ],
 
   explore: [
-    "agy/gemini-3.8-flash",
     "vibe/zai-glm-5-3-flash",
     "river-ai/deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "openrouter/z-ai/glm-5.3-flash",
